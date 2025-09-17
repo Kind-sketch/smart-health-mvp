@@ -1,0 +1,191 @@
+// Prisma schema for Community Health Surveillance System
+// Database: SQLite (local development)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// User management (simplified without Supabase auth)
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  fullName  String?
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  healthReports     HealthReport[]
+  waterQualityTests WaterQualityTest[]
+  alertsCreated     Alert[]
+
+  @@map("users")
+}
+
+// Health reports for community health tracking
+model HealthReport {
+  id              String            @id @default(cuid())
+  userId          String
+  location        String
+  latitude        Float?
+  longitude       Float?
+  symptoms        String // JSON array as string
+  severity        ReportSeverity
+  ageGroup        AgeGroup
+  gender          Gender?
+  additionalNotes String?
+  status          ReportStatus      @default(PENDING)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([location])
+  @@index([severity])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("health_reports")
+}
+
+model WaterSource {
+  id            String        @id @default(cuid())
+  name          String
+  location      String
+  latitude      Float
+  longitude     Float
+  sourceType    SourceType
+  qualityStatus QualityStatus @default(UNKNOWN)
+  lastTested    DateTime?
+  phLevel       Float?
+  turbidity     Float?
+  bacteriaCount Int?
+  chemicalContaminants String? // JSON array as string
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  qualityTests WaterQualityTest[]
+
+  @@index([location])
+  @@index([qualityStatus])
+  @@index([sourceType])
+  @@index([createdAt])
+  @@map("water_sources")
+}
+
+model WaterQualityTest {
+  id                   String        @id @default(cuid())
+  waterSourceId        String
+  testedById           String?
+  testDate             DateTime      @default(now())
+  phLevel              Float?
+  turbidity            Float?
+  bacteriaCount        Int?
+  chemicalContaminants String? // JSON array as string
+  overallQuality       QualityStatus
+  notes                String?
+  createdAt            DateTime      @default(now())
+
+  // Relations
+  waterSource WaterSource @relation(fields: [waterSourceId], references: [id], onDelete: Cascade)
+  testedBy    User?       @relation(fields: [testedById], references: [id])
+
+  @@index([waterSourceId])
+  @@index([overallQuality])
+  @@index([testDate])
+  @@map("water_quality_tests")
+}
+
+model Alert {
+  id        String      @id @default(cuid())
+  title     String
+  message   String
+  alertType AlertType
+  severity  AlertSeverity
+  location  String?
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean     @default(true)
+  createdBy String?
+  createdAt DateTime    @default(now())
+  expiresAt DateTime?
+
+  // Relations
+  creator User? @relation(fields: [createdBy], references: [id])
+
+  @@index([alertType])
+  @@index([severity])
+  @@index([isActive])
+  @@index([createdAt])
+  @@map("alerts")
+}
+
+// Enums
+enum UserRole {
+  USER
+  ADMIN
+  HEALTH_WORKER
+}
+
+enum ReportSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AgeGroup {
+  CHILD_0_5
+  YOUTH_6_17
+  ADULT_18_64
+  SENIOR_65_PLUS
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+}
+
+enum SourceType {
+  WELL
+  BOREHOLE
+  SPRING
+  RIVER
+  LAKE
+  TAP
+}
+
+enum QualityStatus {
+  SAFE
+  UNSAFE
+  CONTAMINATED
+  UNKNOWN
+}
+
+enum AlertType {
+  HEALTH_OUTBREAK
+  WATER_CONTAMINATION
+  GENERAL
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
